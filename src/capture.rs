@@ -1,9 +1,9 @@
 //! Screenshot capture, idle detection, duplicate skipping and saving.
 
-use crate::config::{self, Config};
+use crate::config::{self, Config, Quality};
 use anyhow::{Context, Result};
 use chrono::{DateTime, Datelike, Local};
-use image::{imageops::FilterType, GrayImage, RgbaImage};
+use image::{codecs::webp::WebPEncoder, imageops::FilterType, ExtendedColorType, GrayImage, ImageEncoder, RgbaImage};
 use std::{fs, path::{Path, PathBuf}};
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
@@ -60,23 +60,36 @@ fn primary_screenshot() -> Result<RgbaImage> {
     Ok(monitor.capture_image().context("capturing screen")?)
 }
 
-/// <root>\YYYY\MM\DD\HH-MM-SS_YYYY-MM-DD.png
+/// <root>\YYYY\MM\DD\HH-MM-SS_YYYY-MM-DD.webp
 /// Colons are not allowed in Windows file names, so the time uses dashes.
 pub fn target_path(root: &Path, now: DateTime<Local>) -> PathBuf {
     root.join(format!("{:04}", now.year()))
         .join(format!("{:02}", now.month()))
         .join(format!("{:02}", now.day()))
-        .join(format!("{}.png", now.format("%H-%M-%S_%Y-%m-%d")))
+        .join(format!("{}.webp", now.format("%H-%M-%S_%Y-%m-%d")))
 }
 
 fn unique_path(mut path: PathBuf) -> PathBuf {
     let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
     let mut n = 2;
     while path.exists() {
-        path.set_file_name(format!("{stem}_{n}.png"));
+        path.set_file_name(format!("{stem}_{n}.webp"));
         n += 1;
     }
     path
+}
+
+/// Encodes at native resolution as WebP, lossy or lossless depending on the mode.
+fn encode(img: &RgbaImage, quality: Quality) -> Result<Vec<u8>> {
+    let (w, h) = img.dimensions();
+    match quality.lossy_factor() {
+        Some(q) => Ok(webp::Encoder::from_rgba(img.as_raw(), w, h).encode(q).to_vec()),
+        None => {
+            let mut buf = Vec::new();
+            WebPEncoder::new_lossless(&mut buf).write_image(img.as_raw(), w, h, ExtendedColorType::Rgba8)?;
+            Ok(buf)
+        }
+    }
 }
 
 #[derive(Default)]
@@ -109,11 +122,11 @@ impl Recorder {
                 }
             }
         }
+        let bytes = encode(&img, cfg.quality)?;
         let root = config::output_root(cfg);
         let path = unique_path(target_path(&root, Local::now()));
         fs::create_dir_all(path.parent().context("invalid output path")?)?;
-        img.save(&path)
-            .with_context(|| format!("saving {}", path.display()))?;
+        fs::write(&path, bytes).with_context(|| format!("saving {}", path.display()))?;
         self.last = Some(thumb);
         Ok(Outcome::Saved(path))
     }
@@ -132,8 +145,18 @@ mod tests {
             .join("2026")
             .join("12")
             .join("08")
-            .join("09-05-03_2026-12-08.png");
+            .join("09-05-03_2026-12-08.webp");
         assert_eq!(p, expected);
+    }
+
+    #[test]
+    fn every_quality_mode_writes_webp() {
+        let img = RgbaImage::from_pixel(64, 36, image::Rgba([10, 20, 30, 255]));
+        for q in [Quality::Lossy, Quality::Balanced, Quality::Highest] {
+            let bytes = encode(&img, q).unwrap();
+            assert_eq!(&bytes[0..4], b"RIFF", "{q:?}");
+            assert_eq!(&bytes[8..12], b"WEBP", "{q:?}");
+        }
     }
 
     #[test]

@@ -4,9 +4,34 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::{fs, io::Write, path::PathBuf};
 
+/// How screenshots are encoded (all modes are WebP at native resolution).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Quality {
+    /// Lossy WebP, quality 70. Smallest files.
+    Lossy,
+    /// Lossy WebP, quality 85. Good balance of size and sharpness.
+    Balanced,
+    /// Lossless WebP. Pixel-exact, largest of the three.
+    Highest,
+}
+
+impl Quality {
+    /// WebP lossy quality (0-100), or None for lossless.
+    pub fn lossy_factor(self) -> Option<f32> {
+        match self {
+            Quality::Lossy => Some(70.0),
+            Quality::Balanced => Some(85.0),
+            Quality::Highest => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    /// Screenshot encoding: "lossy", "balanced" or "highest".
+    pub quality: Quality,
     /// Where captures are saved. Empty = <Pictures>\DL Recall.
     pub output_dir: String,
     /// Seconds between timed captures.
@@ -28,6 +53,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            quality: Quality::Balanced,
             output_dir: String::new(),
             interval_secs: 120,
             idle_threshold_secs: 300,

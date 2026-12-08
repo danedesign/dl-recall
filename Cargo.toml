@@ -1,6 +1,6 @@
 [package]
 name = "dl-recall"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "DL Recall: periodic screen capture with a tray icon, idle detection and duplicate skipping"
 
@@ -9,7 +9,8 @@ tao = "0.34"
 tray-icon = "0.21"
 global-hotkey = "0.7"
 xcap = "0.4"
-image = { version = "0.25", default-features = false, features = ["png"] }
+image = { version = "0.25", default-features = false, features = ["webp"] }
+webp = "0.3"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 dirs = "6"
 serde = { version = "1", features = ["derive"] }

@@ -4,8 +4,8 @@ A small Windows tray app that takes a screenshot of your primary screen every 2 
 
 - Captures every 2 minutes (configurable). Idle time (no keyboard/mouse input for 5 minutes) is skipped.
 - Frames that match the previous capture are not saved.
-- Saves to `Pictures\DL Recall\YYYY\MM\DD\HH-MM-SS_YYYY-MM-DD.png`.
-- Tray menu: start/pause, capture now, start at boot, open folders and settings.
+- Saves to `Pictures\DL Recall\YYYY\MM\DD\HH-MM-SS_YYYY-MM-DD.webp` at native resolution.
+- Tray menu: start/pause, capture now, start at boot, quality, open folders and settings.
 - Global shortcuts: Ctrl+Alt+R (start/pause), Ctrl+Alt+S (capture now).
 
 ## Settings
@@ -14,6 +14,7 @@ Settings are in `%APPDATA%\DL Recall\config.json` (open it from the tray menu). 
 
 | Key | Default | Meaning |
 |---|---|---|
+| `quality` | `"balanced"` | `"lossy"` (WebP q70, smallest), `"balanced"` (WebP q85), `"highest"` (lossless WebP) |
 | `output_dir` | `""` | Save folder. Empty = `Pictures\DL Recall` |
 | `interval_secs` | `120` | Seconds between captures |
 | `idle_threshold_secs` | `300` | No input for this long = idle, nothing captured |
@@ -39,4 +40,5 @@ The binary is `target\release\dl-recall.exe`.
 ## Notes
 
 - Only the primary monitor is captured.
-- Screenshots are PNG and can be large on high-resolution screens.
+- Screenshots are always captured at the screen's native resolution. Only the encoding changes with `quality`.
+- Files saved by v0.1.0 are PNG; v0.1.1 and later write WebP. Both formats stay in the same folder layout.

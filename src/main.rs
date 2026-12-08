@@ -9,7 +9,7 @@ mod config;
 
 use anyhow::Result;
 use capture::{Outcome, Recorder};
-use config::Config;
+use config::{Config, Quality};
 use global_hotkey::{hotkey::HotKey, GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use std::{
     process::Command,
@@ -18,7 +18,7 @@ use std::{
 };
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tray_icon::{
-    menu::{CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem},
+    menu::{CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu},
     Icon, TrayIcon, TrayIconBuilder,
 };
 
@@ -59,6 +59,12 @@ struct Ui {
     boot: CheckMenuItem,
 }
 
+struct QualityItem {
+    mode: Quality,
+    id: MenuId,
+    item: CheckMenuItem,
+}
+
 struct Ids {
     toggle: MenuId,
     capture: MenuId,
@@ -77,9 +83,20 @@ struct App {
     next_due: Instant,
     ui: Ui,
     ids: Ids,
+    quality_items: Vec<QualityItem>,
 }
 
 impl App {
+    fn set_quality(&mut self, mode: Quality) {
+        self.cfg.quality = mode;
+        for q in &self.quality_items {
+            q.item.set_checked(q.mode == mode);
+        }
+        if let Err(e) = config::save(&self.cfg) {
+            config::log(&format!("saving config failed: {e:#}"));
+        }
+    }
+
     fn set_status(&self, text: &str) {
         self.ui.status.set_text(text);
         let _ = self.ui.tray.set_tooltip(Some(format!("DL Recall - {text}")));
@@ -168,6 +185,18 @@ fn main() -> Result<()> {
     let open_settings = MenuItem::new("Open settings file", true, None);
     let quit = MenuItem::new("Quit DL Recall", true, None);
 
+    let quality_menu = Submenu::new("Quality", true);
+    let mut quality_items = Vec::new();
+    for (mode, label) in [
+        (Quality::Lossy, "Lossy (smallest)"),
+        (Quality::Balanced, "Balanced"),
+        (Quality::Highest, "Highest quality"),
+    ] {
+        let item = CheckMenuItem::new(label, true, cfg.quality == mode, None);
+        quality_menu.append(&item)?;
+        quality_items.push(QualityItem { mode, id: item.id().clone(), item });
+    }
+
     let menu = Menu::new();
     menu.append(&status)?;
     menu.append(&PredefinedMenuItem::separator())?;
@@ -175,6 +204,7 @@ fn main() -> Result<()> {
     menu.append(&capture_now)?;
     menu.append(&PredefinedMenuItem::separator())?;
     menu.append(&boot)?;
+    menu.append(&quality_menu)?;
     menu.append(&open_folder)?;
     menu.append(&open_settings)?;
     menu.append(&PredefinedMenuItem::separator())?;
@@ -211,6 +241,7 @@ fn main() -> Result<()> {
         next_due: Instant::now(),
         ui: Ui { tray, status, toggle, boot },
         ids,
+        quality_items,
         cfg,
     };
     app.set_status(if app.capturing { "Capturing" } else { "Paused" });
@@ -232,6 +263,8 @@ fn main() -> Result<()> {
                 app.manual_capture();
             } else if id == app.ids.boot {
                 app.toggle_boot();
+            } else if let Some(mode) = app.quality_items.iter().find(|q| q.id == id).map(|q| q.mode) {
+                app.set_quality(mode);
             } else if id == app.ids.open_folder {
                 let root = config::output_root(&app.cfg);
                 let _ = std::fs::create_dir_all(&root);
