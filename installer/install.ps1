@@ -5,10 +5,11 @@
 param([switch]$Uninstall)
 
 $ErrorActionPreference = 'Stop'
-$Version     = '0.1.2'
+$Version     = '0.1.3'
 $InstallDir  = Join-Path $env:LOCALAPPDATA 'Programs\DL Recall'
 $StartMenu   = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
 $Shortcut    = Join-Path $StartMenu 'DL Recall.lnk'
+$DesktopLink = Join-Path ([Environment]::GetFolderPath('Desktop')) 'DL Recall.lnk'
 $UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DLRecall'
 $RunKey      = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $Source      = $PSScriptRoot
@@ -24,6 +25,7 @@ function Stop-DlRecall {
 if ($Uninstall) {
     Stop-DlRecall
     Remove-Item $Shortcut -Force -ErrorAction SilentlyContinue
+    Remove-Item $DesktopLink -Force -ErrorAction SilentlyContinue
     Remove-ItemProperty -Path $RunKey -Name 'DL Recall' -ErrorAction SilentlyContinue
     Remove-Item $UninstallKey -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
@@ -40,15 +42,17 @@ Copy-Item (Join-Path $Source 'dl-recall.exe') $InstallDir -Force
 Copy-Item (Join-Path $Source 'README.md') $InstallDir -Force
 Copy-Item (Join-Path $Source 'install.ps1') $InstallDir -Force
 
-# Start menu shortcut.
+# Start menu and Desktop shortcuts.
 New-Item -ItemType Directory -Force -Path $StartMenu | Out-Null
 $shell = New-Object -ComObject WScript.Shell
-$link = $shell.CreateShortcut($Shortcut)
-$link.TargetPath = $Exe
-$link.WorkingDirectory = $InstallDir
-$link.Description = 'DL Recall'
-$link.IconLocation = "$Exe,0"
-$link.Save()
+foreach ($path in @($Shortcut, $DesktopLink)) {
+    $link = $shell.CreateShortcut($path)
+    $link.TargetPath = $Exe
+    $link.WorkingDirectory = $InstallDir
+    $link.Description = 'DL Recall'
+    $link.IconLocation = "$Exe,0"
+    $link.Save()
+}
 
 # Entry in Settings > Apps > Installed apps.
 New-Item -Path $UninstallKey -Force | Out-Null
@@ -63,5 +67,5 @@ Set-ItemProperty -Path $UninstallKey -Name 'NoModify'        -Value 1 -Type DWor
 Set-ItemProperty -Path $UninstallKey -Name 'NoRepair'        -Value 1 -Type DWord
 
 [System.Windows.Forms.MessageBox]::Show(
-    "DL Recall $Version is installed.`n`nFind it in the Start menu. Start at boot can be turned on from its tray menu.",
+    "DL Recall $Version is installed.`n`nOpen it from the Desktop or Start menu. If it doesn't appear in Start yet, sign out and back in.`n`nStart at boot can be turned on from its tray menu.",
     'DL Recall') | Out-Null
