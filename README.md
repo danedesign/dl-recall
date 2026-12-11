@@ -26,6 +26,12 @@ Settings are in `%APPDATA%\DL Recall\config.json` (open it from the tray menu). 
 
 Errors are written to `%APPDATA%\DL Recall\dl-recall.log`.
 
+## Install
+
+Run `DL-Recall-v0.1.2-setup.exe` from the [releases page](https://github.com/danedesign/dl-recall/releases). It installs per-user (no admin rights) to `%LOCALAPPDATA%\Programs\DL Recall`, adds a Start menu shortcut, and an entry under Settings > Apps.
+
+To remove it, uninstall from Settings > Apps. Your captures and settings are kept.
+
 ## Build
 
 Requires Rust (stable, Windows MSVC toolchain).
